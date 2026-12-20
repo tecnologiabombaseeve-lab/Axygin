@@ -1,0 +1,18 @@
+# Dependências
+node_modules/
+npm-debug.log*
+
+# Segredos
+.env
+.env.local
+.env.*.local
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs / cache
+*.log
+.cache/
