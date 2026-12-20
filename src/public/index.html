@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Axygin 3D // VOIDT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#09090B; --glass:rgba(22,22,26,.72); --stroke:rgba(255,255,255,.08);
+    --amber-1:#F59E0B; --amber-2:#FBBF24; --text:#E4E4E7; --muted:#71717A;
+    --spring:cubic-bezier(.32,.72,0,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.02;z-index:1;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+  .core-pill{position:fixed;top:14px;left:50%;transform:translateX(-50%);
+    display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;
+    background:var(--glass);border:1px solid var(--stroke);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    font:600 12px/1 'JetBrains Mono',monospace;letter-spacing:.04em;
+    transition:all .45s var(--spring);z-index:40;white-space:nowrap}
+  .core-pill .dot{width:8px;height:8px;border-radius:50%;
+    background:linear-gradient(135deg,var(--amber-1),var(--amber-2));
+    box-shadow:0 0 12px var(--amber-1);animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+  .core-pill .wave{display:flex;gap:2px;align-items:center;height:12px}
+  .core-pill .wave i{width:2px;background:var(--amber-2);border-radius:2px;animation:wave .8s ease-in-out infinite}
+  .core-pill .wave i:nth-child(2){animation-delay:.15s}
+  .core-pill .wave i:nth-child(3){animation-delay:.3s}
+  @keyframes wave{0%,100%{height:4px}50%{height:12px}}
+
+  #stage{position:fixed;inset:0;display:grid;place-items:center;padding:24px;transition:all .5s var(--spring);z-index:20}
+  .prompt-box{width:min(680px,100%);background:var(--glass);border:1px solid var(--stroke);
+    border-radius:22px;padding:18px 18px 14px;backdrop-filter:blur(16px);
+    transition:all .5s var(--spring)}
+  .prompt-box textarea{width:100%;min-height:92px;resize:none;border:0;outline:0;background:transparent;
+    color:var(--text);font:400 15px/1.5 inherit}
+  .prompt-box textarea::placeholder{color:var(--muted)}
+  .prompt-actions{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:12px}
+  .telemetry{font:500 11px/1 'JetBrains Mono',monospace;color:var(--muted);letter-spacing:.06em}
+  .btn-generate{border:0;cursor:pointer;padding:10px 18px;border-radius:999px;font:700 13px/1 inherit;color:#09090B;
+    background:linear-gradient(135deg,var(--amber-1),var(--amber-2));
+    transition:transform .2s var(--spring),filter .2s;white-space:nowrap}
+  .btn-generate:active{transform:scale(.97)}
+  .btn-generate:disabled{filter:grayscale(.6);opacity:.6;cursor:wait}
+
+  body.playing #stage{place-items:end center;padding:0 16px 18px;pointer-events:none}
+  body.playing .prompt-box{width:min(420px,100%);padding:8px 12px;border-radius:999px;
+    display:flex;align-items:center;gap:8px;pointer-events:auto;background:rgba(22,22,26,.85)}
+  body.playing .prompt-box textarea{min-height:0;height:28px;font-size:12px;overflow:hidden}
+  body.playing .prompt-actions{margin:0}
+  body.playing .telemetry{display:none}
+  body.playing .btn-generate{padding:8px 12px;font-size:11px}
+
+  #sandbox{position:fixed;inset:0;border:0;width:100%;height:100%;opacity:0;pointer-events:none;
+    transition:opacity .45s var(--spring);z-index:10;background:#000}
+  body.playing #sandbox{opacity:1;pointer-events:auto}
+
+  .hud{position:fixed;font:500 10px/1 'JetBrains Mono',monospace;color:var(--muted);
+    letter-spacing:.08em;pointer-events:none;z-index:30;opacity:0;transition:opacity .4s}
+  body.playing .hud{opacity:1}
+  .hud.tl{top:54px;left:16px}
+  .hud.tr{top:54px;right:16px;text-align:right}
+  .hud .k{color:var(--amber-2)}
+
+  .progress{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    width:min(360px,80vw);height:3px;background:rgba(255,255,255,.08);border-radius:999px;
+    overflow:hidden;z-index:50;opacity:0;transition:opacity .3s}
+  .progress.active{opacity:1}
+  .progress .bar{height:100%;width:0%;background:linear-gradient(90deg,var(--amber-1),var(--amber-2));
+    transition:width .4s var(--spring)}
+</style>
+</head>
+<body>
+
+<div class="core-pill" id="corePill">
+  <span class="dot"></span><span id="pillText">AX-CORE // STANDBY</span>
+  <span class="wave" id="pillWave" hidden><i></i><i></i><i></i></span>
+</div>
+
+<div class="hud tl">AX-CORE // <span class="k" id="fps">60</span> FPS</div>
+<div class="hud tr">ASSETS: <span class="k" id="assetsState">—</span></div>
+
+<iframe id="sandbox" title="Axygin Sandbox"
+  sandbox="allow-scripts allow-pointer-lock"
+  allow="autoplay; fullscreen"></iframe>
+
+<div id="stage">
+  <div class="prompt-box">
+    <textarea id="pedido" placeholder="Descreva o jogo 3D de mundo aberto que você quer gerar... (ex: mundo aberto com carros, física de drift e texturas realistas)"></textarea>
+    <div class="prompt-actions">
+      <span class="telemetry">3D OPEN-WORLD // PBR ANTI-PORCELAIN // 60 FPS</span>
+      <button class="btn-generate" id="btnGen">Gerar</button>
+    </div>
+  </div>
+</div>
+
+<div class="progress" id="progress"><div class="bar" id="progressBar"></div></div>
+
+<script type="module">
+import { tocarVozAxygin } from '/voice.js';
+
+const $ = (s) => document.querySelector(s);
+const pillText = $('#pillText'), pillWave = $('#pillWave');
+const btnGen = $('#btnGen'), sandbox = $('#sandbox');
+const progress = $('#progress'), progressBar = $('#progressBar');
+const assetsState = $('#assetsState');
+
+let last = performance.now(), frames = 0;
+function tickFps(now) {
+  frames++;
+  if (now - last >= 1000) { $('#fps').textContent = String(frames); frames = 0; last = now; }
+  requestAnimationFrame(tickFps);
+}
+requestAnimationFrame(tickFps);
+
+function setState(text, wave = false) { pillText.textContent = text; pillWave.hidden = !wave; }
+function setProgress(pct) { progressBar.style.width = `${pct}%`; }
+
+btnGen.addEventListener('click', async () => {
+  const pedido = $('#pedido').value.trim();
+  if (!pedido) return;
+
+  btnGen.disabled = true;
+  progress.classList.add('active');
+  setProgress(5);
+  setState('AX-CORE // ARCHITECTING', true);
+
+  try {
+    const res = await fetch('/api/gerar-jogo-stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pedido }),
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalData = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = JSON.parse(line.slice(6));
+
+        if (payload.type === 'progress') {
+          setProgress(payload.pct);
+          const stageText = {
+            architect: 'ARCHITECTING', constructor: 'CONSTRUCTING',
+            synthesis: 'POLISHING', assets: 'FETCHING ASSETS',
+            audit: 'AUDITING', done: 'LIVE',
+          }[payload.stage] || payload.stage.toUpperCase();
+          setState(`AX-CORE // ${stageText}`, payload.stage !== 'done');
+        }
+
+        if (payload.type === 'result') finalData = payload;
+        if (payload.type === 'error') throw new Error(payload.message);
+      }
+    }
+
+    if (!finalData) throw new Error('Stream encerrado sem resultado');
+
+    // Voz opcional
+    const ttsUrl = finalData?.audio?.tts?.welcome;
+    if (ttsUrl) {
+      try { await tocarVozAxygin(ttsUrl, { interrupt: true, volume: 0.9 }); } catch {}
+    }
+
+    sandbox.srcdoc = finalData.final;
+    document.body.classList.add('playing');
+    setState('AX-CORE // LIVE', false);
+    setProgress(100);
+    setTimeout(() => progress.classList.remove('active'), 600);
+
+    const hasAssets = !!(finalData.assets?.models?.length || finalData.assets?.textures?.length);
+    assetsState.textContent = hasAssets ? 'CC0 LOADED' : 'PROCEDURAL';
+
+  } catch (err) {
+    console.error(err);
+    setState('AX-CORE // ERROR', false);
+    progress.classList.remove('active');
+  } finally {
+    btnGen.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
